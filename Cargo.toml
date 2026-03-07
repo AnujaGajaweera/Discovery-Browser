@@ -17,7 +17,7 @@ members = [
 [workspace.package]
 version = "1.0.0-alpha"
 edition = "2021"
-license = "Apache-2.0 OR MIT"
+license = "GPL-3.0-or-later"
 repository = "https://github.com/nicosalm/discovery"
 rust-version = "1.75"
 

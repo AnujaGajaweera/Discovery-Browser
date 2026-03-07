@@ -7,7 +7,7 @@
 **Rust · Servo · RustPython · PyScript**
 
 [![Rust](https://img.shields.io/badge/Rust-100%25-orange?logo=rust)](https://rust-lang.org)
-[![License](https://img.shields.io/badge/License-Apache--2.0%20%2F%20MIT-blue)](LICENSE-APACHE)
+[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/Scripting-Python%20via%20PyScript-3776AB?logo=python)](https://pyscript.net)
 
 </div>
@@ -132,7 +132,7 @@ See [docs/pyscript-compatibility.md](docs/pyscript-compatibility.md) for the ful
 
 ## License
 
-Dual-licensed under [Apache License 2.0](LICENSE-APACHE) and [MIT License](LICENSE-MIT).
+Licensed under the [GNU General Public License v3.0](LICENSE).
 
 ---
 
