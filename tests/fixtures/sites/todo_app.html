@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Discovery Test — Todo App</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+            background: linear-gradient(135deg, #0f172a, #1e1b4b);
+            color: #e2e8f0; min-height: 100vh;
+            display: flex; justify-content: center;
+            padding: 40px 20px;
+        }
+        .app {
+            width: 100%; max-width: 600px;
+        }
+        h1 {
+            text-align: center; font-size: 36px;
+            background: linear-gradient(135deg, #60a5fa, #a78bfa);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            margin-bottom: 32px;
+        }
+        .input-row {
+            display: flex; gap: 12px; margin-bottom: 24px;
+        }
+        input[type="text"] {
+            flex: 1; padding: 14px 18px; font-size: 16px;
+            background: rgba(255,255,255,0.05);
+            border: 1px solid #334155; border-radius: 10px;
+            color: #f1f5f9; outline: none;
+            transition: border-color 0.2s;
+        }
+        input[type="text"]:focus { border-color: #60a5fa; }
+        .add-btn {
+            background: linear-gradient(135deg, #3b82f6, #6366f1);
+            color: white; border: none; padding: 14px 24px;
+            border-radius: 10px; font-size: 16px; cursor: pointer;
+            font-weight: 600; transition: transform 0.1s;
+        }
+        .add-btn:active { transform: scale(0.95); }
+        .filters {
+            display: flex; gap: 8px; margin-bottom: 20px;
+            justify-content: center;
+        }
+        .filter-btn {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid #334155; color: #94a3b8;
+            padding: 8px 16px; border-radius: 20px;
+            cursor: pointer; font-size: 14px;
+            transition: all 0.2s;
+        }
+        .filter-btn.active {
+            background: #3b82f6; color: white; border-color: #3b82f6;
+        }
+        #todo-list { list-style: none; }
+        .todo-item {
+            display: flex; align-items: center; gap: 12px;
+            padding: 16px; margin-bottom: 8px;
+            background: rgba(255,255,255,0.03);
+            border: 1px solid #1e293b; border-radius: 10px;
+            transition: all 0.2s;
+        }
+        .todo-item:hover { background: rgba(255,255,255,0.06); }
+        .todo-item.done { opacity: 0.5; }
+        .todo-item.done .todo-text { text-decoration: line-through; }
+        .todo-text { flex: 1; font-size: 16px; }
+        .delete-btn {
+            background: none; border: none; color: #f87171;
+            font-size: 18px; cursor: pointer; padding: 4px 8px;
+        }
+        .stats {
+            text-align: center; color: #64748b;
+            margin-top: 24px; font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div class="app">
+        <h1>📝 Discovery Todo</h1>
+
+        <div class="input-row">
+            <input type="text" id="todo-input" placeholder="What needs to be done?">
+            <button class="add-btn" id="add-btn">Add</button>
+        </div>
+
+        <div class="filters">
+            <button class="filter-btn active" id="filter-all">All</button>
+            <button class="filter-btn" id="filter-active">Active</button>
+            <button class="filter-btn" id="filter-done">Done</button>
+        </div>
+
+        <ul id="todo-list"></ul>
+        <div class="stats" id="stats"></div>
+    </div>
+
+    <script type="py">
+from pyscript import display, when, Element, HTML
+
+todos = []
+current_filter = "all"
+
+def render():
+    filtered = todos
+    if current_filter == "active":
+        filtered = [t for t in todos if not t["done"]]
+    elif current_filter == "done":
+        filtered = [t for t in todos if t["done"]]
+
+    html_parts = []
+    for i, todo in enumerate(filtered):
+        done_class = "done" if todo["done"] else ""
+        check = "☑" if todo["done"] else "☐"
+        html_parts.append(
+            f'<li class="todo-item {done_class}" data-index="{i}">'
+            f'<span class="check" data-id="{todo["id"]}">{check}</span>'
+            f'<span class="todo-text">{todo["text"]}</span>'
+            f'<button class="delete-btn" data-id="{todo["id"]}">✕</button>'
+            f'</li>'
+        )
+
+    list_html = "".join(html_parts) if html_parts else '<li style="text-align:center;color:#64748b;padding:40px">No items yet — add one above!</li>'
+    display(HTML(list_html), target="#todo-list", append=False)
+
+    active = len([t for t in todos if not t["done"]])
+    done = len([t for t in todos if t["done"]])
+    display(HTML(f"{active} active · {done} completed · {len(todos)} total"),
+            target="#stats", append=False)
+
+next_id = 0
+
+@when("click", selector="#add-btn")
+def add_todo(event):
+    global next_id
+    inp = Element("#todo-input")
+    text = inp.value.strip() if inp.value else ""
+    if text:
+        todos.append({"id": next_id, "text": text, "done": False})
+        next_id += 1
+        inp.value = ""
+        render()
+
+@when("keydown", selector="#todo-input")
+def handle_enter(event):
+    if event.key == "Enter":
+        add_todo(event)
+
+@when("click", selector="#filter-all")
+def filter_all(event):
+    global current_filter
+    current_filter = "all"
+    render()
+
+@when("click", selector="#filter-active")
+def filter_active(event):
+    global current_filter
+    current_filter = "active"
+    render()
+
+@when("click", selector="#filter-done")
+def filter_done(event):
+    global current_filter
+    current_filter = "done"
+    render()
+
+# Initial render
+render()
+    </script>
+</body>
+</html>

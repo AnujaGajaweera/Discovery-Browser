@@ -1,0 +1,91 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/discovery-main",
+    "crates/discovery-browser",
+    "crates/discovery-content",
+    "crates/discovery-servo",
+    "crates/discovery-python",
+    "crates/discovery-network",
+    "crates/discovery-storage",
+    "crates/discovery-security",
+    "crates/discovery-ui",
+    "crates/discovery-ipc",
+    "crates/discovery-error",
+]
+
+[workspace.package]
+version = "1.0.0-alpha"
+edition = "2021"
+license = "Apache-2.0 OR MIT"
+repository = "https://github.com/nicosalm/discovery"
+rust-version = "1.75"
+
+[workspace.dependencies]
+
+# ── Windowing + GPU ──────────────────────────────────────────────────────────
+winit = "0.30"
+wgpu = "0.20"
+raw-window-handle = "0.6"
+
+# ── Async runtime ────────────────────────────────────────────────────────────
+tokio = { version = "1", features = ["full"] }
+
+# ── Networking ───────────────────────────────────────────────────────────────
+hyper = { version = "1", features = ["full"] }
+hyper-util = { version = "0.1", features = ["full"] }
+rustls = { version = "0.23", features = ["ring"] }
+reqwest = { version = "0.12", features = ["rustls-tls", "http2", "json"] }
+url = "2"
+
+# ── IPC ──────────────────────────────────────────────────────────────────────
+ipc-channel = "0.18"
+
+# ── Storage ──────────────────────────────────────────────────────────────────
+rusqlite = { version = "0.31", features = ["bundled", "vtab"] }
+toml = "0.8"
+
+# ── Serialization ────────────────────────────────────────────────────────────
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# ── Error handling ───────────────────────────────────────────────────────────
+thiserror = "1"
+
+# ── Logging + diagnostics ────────────────────────────────────────────────────
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+
+# ── Utilities ────────────────────────────────────────────────────────────────
+uuid = { version = "1", features = ["v4", "serde"] }
+chrono = { version = "0.4", features = ["serde"] }
+base64 = "0.22"
+sha2 = "0.10"
+hmac = "0.12"
+percent-encoding = "2"
+mime = "0.3"
+mime_guess = "2"
+clap = { version = "4", features = ["derive"] }
+directories = "5"
+
+# ── Internal crates ──────────────────────────────────────────────────────────
+discovery-error = { path = "crates/discovery-error" }
+discovery-ipc = { path = "crates/discovery-ipc" }
+discovery-security = { path = "crates/discovery-security" }
+discovery-network = { path = "crates/discovery-network" }
+discovery-storage = { path = "crates/discovery-storage" }
+discovery-python = { path = "crates/discovery-python" }
+discovery-servo = { path = "crates/discovery-servo" }
+discovery-content = { path = "crates/discovery-content" }
+discovery-browser = { path = "crates/discovery-browser" }
+discovery-ui = { path = "crates/discovery-ui" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+panic = "abort"
+
+[profile.dev]
+opt-level = 1

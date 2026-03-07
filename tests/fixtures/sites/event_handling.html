@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Discovery Test — Event Handling</title>
+    <style>
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+            max-width: 800px; margin: 0 auto; padding: 40px;
+            background: #0f172a; color: #e2e8f0;
+        }
+        h1 { color: #60a5fa; }
+        button {
+            background: #3b82f6; color: white; border: none;
+            padding: 12px 24px; border-radius: 8px;
+            font-size: 16px; cursor: pointer;
+            transition: background 0.2s;
+        }
+        button:hover { background: #2563eb; }
+        #counter {
+            font-size: 48px; font-weight: bold;
+            color: #f59e0b; text-align: center;
+            margin: 32px 0;
+        }
+        #log {
+            background: #1e293b; padding: 16px; border-radius: 8px;
+            font-family: 'JetBrains Mono', monospace; font-size: 14px;
+            max-height: 300px; overflow-y: auto;
+            border: 1px solid #334155;
+        }
+        .controls { display: flex; gap: 16px; justify-content: center; }
+    </style>
+</head>
+<body>
+    <h1>Discovery Test — Event Handling</h1>
+    <p>Tests the @when decorator, Element class, and DOM manipulation.</p>
+
+    <div id="counter">0</div>
+    <div class="controls">
+        <button id="increment-btn">+1</button>
+        <button id="decrement-btn">−1</button>
+        <button id="reset-btn">Reset</button>
+    </div>
+    <div id="log"></div>
+
+    <script type="py">
+from pyscript import display, when, Element, HTML
+
+count = 0
+
+def update_display():
+    el = Element("#counter")
+    el.textContent = str(count)
+
+def log_event(msg):
+    display(HTML(f"<div style='color:#94a3b8'>[{msg}]</div>"), target="#log")
+
+@when("click", selector="#increment-btn")
+def increment(event):
+    global count
+    count += 1
+    update_display()
+    log_event(f"Incremented to {count}")
+
+@when("click", selector="#decrement-btn")
+def decrement(event):
+    global count
+    count -= 1
+    update_display()
+    log_event(f"Decremented to {count}")
+
+@when("click", selector="#reset-btn")
+def reset(event):
+    global count
+    count = 0
+    update_display()
+    log_event("Counter reset to 0")
+
+log_event("Event handlers registered — click the buttons!")
+    </script>
+</body>
+</html>

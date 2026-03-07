@@ -1,0 +1,19 @@
+[package]
+name = "discovery-storage"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Persistent storage for Discovery Browser — history, bookmarks, preferences, localStorage"
+
+[dependencies]
+discovery-error = { path = "../discovery-error" }
+rusqlite.workspace = true
+toml.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+thiserror.workspace = true
+chrono.workspace = true
+url.workspace = true
+uuid.workspace = true
+directories.workspace = true

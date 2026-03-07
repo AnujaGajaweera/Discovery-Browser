@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Discovery Test — Fetch API</title>
+    <style>
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+            max-width: 800px; margin: 0 auto; padding: 40px;
+            background: #0f172a; color: #e2e8f0;
+        }
+        h1 { color: #60a5fa; }
+        button {
+            background: #10b981; color: white; border: none;
+            padding: 12px 24px; border-radius: 8px;
+            font-size: 16px; cursor: pointer;
+        }
+        #result {
+            background: #1e293b; padding: 24px; border-radius: 8px;
+            border: 1px solid #334155; margin-top: 24px;
+            font-family: 'JetBrains Mono', monospace;
+            white-space: pre-wrap;
+        }
+        .loading { color: #f59e0b; }
+        .success { color: #4ade80; }
+        .error { color: #f87171; }
+    </style>
+</head>
+<body>
+    <h1>Discovery Test — Fetch API</h1>
+    <p>Tests async fetch(), JSON parsing, and response handling via IPC.</p>
+
+    <button id="fetch-btn">Fetch Data</button>
+    <div id="result">Click the button to fetch data...</div>
+
+    <script type="py">
+from pyscript import when, display, HTML, fetch
+
+@when("click", selector="#fetch-btn")
+async def do_fetch(event):
+    display(HTML("<span class='loading'>⏳ Fetching...</span>"),
+            target="#result", append=False)
+    try:
+        response = await fetch("https://httpbin.org/json")
+        if response.ok:
+            data = response.json()
+            display(HTML(f"<span class='success'>✅ Status: {response.status}</span>\n{data}"),
+                    target="#result", append=False)
+        else:
+            display(HTML(f"<span class='error'>❌ HTTP {response.status}</span>"),
+                    target="#result", append=False)
+    except Exception as e:
+        display(HTML(f"<span class='error'>❌ Error: {e}</span>"),
+                target="#result", append=False)
+    </script>
+</body>
+</html>

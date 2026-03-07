@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Discovery Test — Hello World</title>
+    <meta name="description" content="Basic PyScript hello world page for Discovery Browser testing">
+    <style>
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 40px;
+            background: #0f172a;
+            color: #e2e8f0;
+        }
+        h1 { color: #60a5fa; }
+        #output {
+            background: #1e293b;
+            padding: 24px;
+            border-radius: 8px;
+            border: 1px solid #334155;
+            min-height: 60px;
+            margin-top: 24px;
+        }
+        .status { color: #4ade80; }
+    </style>
+</head>
+<body>
+    <h1>Discovery — Hello World Test</h1>
+    <p>This page tests basic PyScript functionality in Discovery Browser.</p>
+
+    <div id="output">Loading...</div>
+
+    <script type="py">
+from pyscript import display, HTML
+
+display(HTML("<p class='status'>✅ Python is running!</p>"), target="#output", append=False)
+display(HTML("<p>Discovery Browser — PyScript works correctly.</p>"), target="#output")
+    </script>
+</body>
+</html>

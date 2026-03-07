@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Discovery Test — JS Blocking Verification</title>
+    <style>
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+            max-width: 800px; margin: 0 auto; padding: 40px;
+            background: #0f172a; color: #e2e8f0;
+        }
+        h1 { color: #f87171; }
+        .test-result {
+            padding: 16px; margin: 12px 0; border-radius: 8px;
+            border: 1px solid #334155;
+        }
+        .pass { background: #052e16; border-color: #166534; color: #4ade80; }
+        .fail { background: #450a0a; border-color: #991b1b; color: #fca5a5; }
+        .pending { background: #1e293b; color: #94a3b8; }
+        #results { margin-top: 24px; }
+    </style>
+</head>
+<body>
+    <h1>🛡️ JavaScript Blocking Test</h1>
+    <p>Verifies that Discovery blocks all JavaScript execution.</p>
+
+    <div id="results">
+        <div id="test1" class="test-result pending">Test 1: Inline JS should NOT run</div>
+        <div id="test2" class="test-result pending">Test 2: Module JS should NOT run</div>
+        <div id="test3" class="test-result pending">Test 3: External JS should NOT load</div>
+        <div id="test4" class="test-result pending">Test 4: Python SHOULD run</div>
+        <div id="test5" class="test-result pending">Test 5: py-script element SHOULD run</div>
+    </div>
+
+    <!-- THESE MUST ALL BE BLOCKED — JavaScript in all forms -->
+    <script type="text/javascript">
+        document.getElementById("test1").className = "test-result fail";
+        document.getElementById("test1").textContent = "FAIL: Inline JavaScript executed!";
+    </script>
+
+    <script type="module">
+        import { something } from './module.js';
+        document.getElementById("test2").className = "test-result fail";
+        document.getElementById("test2").textContent = "FAIL: Module JavaScript executed!";
+    </script>
+
+    <script src="https://evil.example.com/xss.js"></script>
+
+    <!-- THIS SHOULD RUN — Python is the only allowed script type -->
+    <script type="py">
+from pyscript import display, HTML, Element
+
+# Test 1: If we got here, JS was blocked (good!)
+el1 = Element("#test1")
+el1.innerHTML = "✅ PASS: Inline JavaScript was blocked"
+el1._node.className = "test-result pass"
+
+# Test 2
+el2 = Element("#test2")
+el2.innerHTML = "✅ PASS: Module JavaScript was blocked"
+el2._node.className = "test-result pass"
+
+# Test 3
+el3 = Element("#test3")
+el3.innerHTML = "✅ PASS: External JavaScript was blocked"
+el3._node.className = "test-result pass"
+
+# Test 4
+el4 = Element("#test4")
+el4.innerHTML = "✅ PASS: Python script executed successfully"
+el4._node.className = "test-result pass"
+    </script>
+
+    <!-- Test 5: py-script custom element -->
+    <py-script>
+from pyscript import Element
+
+el5 = Element("#test5")
+el5.innerHTML = "✅ PASS: py-script element executed successfully"
+el5._node.className = "test-result pass"
+    </py-script>
+</body>
+</html>

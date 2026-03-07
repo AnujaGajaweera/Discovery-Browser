@@ -1,0 +1,6 @@
+disallowed-methods = [
+    { path = "std::option::Option::unwrap", reason = "Use Result-based error handling instead. See contributing.md." },
+    { path = "std::option::Option::expect", reason = "Use Result-based error handling instead. See contributing.md." },
+    { path = "std::result::Result::unwrap", reason = "Use Result-based error handling instead. See contributing.md." },
+    { path = "std::result::Result::expect", reason = "Use Result-based error handling instead. See contributing.md." },
+]

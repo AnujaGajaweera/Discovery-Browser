@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Discovery Test — Form & Input</title>
+    <style>
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+            max-width: 600px; margin: 0 auto; padding: 40px;
+            background: #0f172a; color: #e2e8f0;
+        }
+        h1 { color: #60a5fa; }
+        .form-group { margin-bottom: 20px; }
+        label { display: block; margin-bottom: 6px; color: #94a3b8; font-size: 14px; }
+        input, textarea, select {
+            width: 100%; padding: 12px 16px; font-size: 16px;
+            background: rgba(255,255,255,0.05);
+            border: 1px solid #334155; border-radius: 8px;
+            color: #f1f5f9; outline: none;
+        }
+        input:focus, textarea:focus, select:focus { border-color: #60a5fa; }
+        textarea { min-height: 100px; resize: vertical; }
+        .submit-btn {
+            background: #10b981; color: white; border: none;
+            padding: 14px 28px; border-radius: 8px; font-size: 16px;
+            cursor: pointer; width: 100%;
+        }
+        #preview {
+            background: #1e293b; padding: 24px; border-radius: 8px;
+            margin-top: 24px; border: 1px solid #334155;
+        }
+        #char-count { color: #64748b; font-size: 13px; text-align: right; }
+    </style>
+</head>
+<body>
+    <h1>Discovery Test — Forms</h1>
+    <p>Tests form inputs, real-time validation, and submit handling.</p>
+
+    <form id="contact-form">
+        <div class="form-group">
+            <label for="name-input">Name</label>
+            <input type="text" id="name-input" placeholder="Your name" required>
+        </div>
+        <div class="form-group">
+            <label for="email-input">Email</label>
+            <input type="text" id="email-input" placeholder="Your email">
+        </div>
+        <div class="form-group">
+            <label for="category-select">Category</label>
+            <select id="category-select">
+                <option value="general">General</option>
+                <option value="bug">Bug Report</option>
+                <option value="feature">Feature Request</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="message-input">Message</label>
+            <textarea id="message-input" placeholder="Your message..." maxlength="500"></textarea>
+            <div id="char-count">0 / 500</div>
+        </div>
+        <button type="submit" class="submit-btn" id="submit-btn">Submit</button>
+    </form>
+
+    <div id="preview"></div>
+
+    <script type="py">
+from pyscript import when, display, Element, HTML
+import json
+
+@when("input", selector="#message-input")
+def update_char_count(event):
+    msg = Element("#message-input")
+    length = len(msg.value) if msg.value else 0
+    display(HTML(f"{length} / 500"), target="#char-count", append=False)
+
+@when("input", selector="#name-input")
+def live_preview(event):
+    name = Element("#name-input").value or ""
+    email = Element("#email-input").value or ""
+    category = Element("#category-select").value or "general"
+    msg = Element("#message-input").value or ""
+
+    preview = f"""
+    <h3 style="color:#60a5fa;margin:0 0 12px">Preview</h3>
+    <p><strong>Name:</strong> {name}</p>
+    <p><strong>Email:</strong> {email}</p>
+    <p><strong>Category:</strong> {category}</p>
+    <p><strong>Message:</strong> {msg[:100]}{'...' if len(msg) > 100 else ''}</p>
+    """
+    display(HTML(preview), target="#preview", append=False)
+
+@when("submit", selector="#contact-form")
+def handle_submit(event):
+    event.preventDefault()
+
+    name = Element("#name-input").value or ""
+    email = Element("#email-input").value or ""
+
+    if not name:
+        display(HTML("<p style='color:#f87171'>❌ Name is required!</p>"),
+                target="#preview", append=False)
+        return
+
+    # Validate email (basic)
+    if email and "@" not in email:
+        display(HTML("<p style='color:#f87171'>❌ Invalid email address!</p>"),
+                target="#preview", append=False)
+        return
+
+    data = {
+        "name": name,
+        "email": email,
+        "category": Element("#category-select").value,
+        "message": Element("#message-input").value or ""
+    }
+
+    console.log(f"Form submitted: {json.dumps(data)}")
+    display(HTML(f"""
+        <h3 style='color:#4ade80;margin:0 0 12px'>✅ Submitted!</h3>
+        <pre style='color:#94a3b8'>{json.dumps(data, indent=2)}</pre>
+    """), target="#preview", append=False)
+    </script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+[package]
+name = "discovery-main"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Discovery Browser — main binary entry point"
+
+[[bin]]
+name = "discovery"
+path = "src/main.rs"
+
+[dependencies]
+discovery-error = { path = "../discovery-error" }
+discovery-browser = { path = "../discovery-browser" }
+discovery-ui = { path = "../discovery-ui" }
+discovery-storage = { path = "../discovery-storage" }
+tracing.workspace = true
+tracing-subscriber.workspace = true
+clap.workspace = true
+directories.workspace = true

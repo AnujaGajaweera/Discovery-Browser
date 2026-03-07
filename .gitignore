@@ -1,0 +1,37 @@
+# Discovery Browser Project
+
+## Target / Build artifacts
+/target/
+/debug/
+/release/
+*.pdb
+
+## Cargo lock (optional for binaries, lock for reproducibility)
+# Cargo.lock  # keep if binary project
+
+## IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+## OS files
+Thumbs.db
+.DS_Store
+*.orig
+
+## Testing artifacts
+/tests/output/
+coverage/
+*.profraw
+*.profdata
+lcov.info
+
+## Logs
+*.log
+crash-reports/
+
+## User data (created at runtime)
+.discovery/

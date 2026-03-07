@@ -1,0 +1,20 @@
+[package]
+name = "discovery-browser"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Browser process — trusted, privileged, owns network/storage/UI"
+
+[dependencies]
+discovery-error = { path = "../discovery-error" }
+discovery-ipc = { path = "../discovery-ipc" }
+discovery-network = { path = "../discovery-network" }
+discovery-storage = { path = "../discovery-storage" }
+discovery-security = { path = "../discovery-security" }
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+tokio.workspace = true
+url.workspace = true
+chrono.workspace = true
+directories.workspace = true

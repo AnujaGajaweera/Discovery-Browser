@@ -1,0 +1,12 @@
+[package]
+name = "discovery-ipc"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Typed IPC message definitions for Discovery Browser inter-process communication"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+url.workspace = true
+discovery-error = { path = "../discovery-error" }

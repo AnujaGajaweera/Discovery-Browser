@@ -1,0 +1,17 @@
+[package]
+name = "discovery-content"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Content process — sandboxed, per-origin page runtime controller"
+
+[dependencies]
+discovery-error = { path = "../discovery-error" }
+discovery-ipc = { path = "../discovery-ipc" }
+discovery-python = { path = "../discovery-python" }
+discovery-servo = { path = "../discovery-servo" }
+discovery-security = { path = "../discovery-security" }
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+url.workspace = true
