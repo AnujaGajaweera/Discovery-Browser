@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Discovery Test — DOM Mutations</title>
+    <style>
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 40px;
+            background: #0f172a;
+            color: #e2e8f0;
+        }
+        h1 { color: #60a5fa; }
+        .box {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 16px 0;
+            transition: all 0.2s;
+        }
+        .box.active {
+            border-color: #3b82f6;
+            background: #1e3a5f;
+        }
+        .box.success { border-color: #22c55e; }
+        .box.error   { border-color: #ef4444; }
+        button {
+            background: #6366f1;
+            color: #fff;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            margin: 4px;
+            font-size: 14px;
+        }
+        button:hover { background: #4f46e5; }
+        #counter { font-size: 48px; font-weight: 700; color: #60a5fa; }
+        #log {
+            background: #0f172a;
+            border: 1px solid #1e293b;
+            padding: 12px;
+            border-radius: 6px;
+            font-family: monospace;
+            font-size: 13px;
+            height: 120px;
+            overflow-y: auto;
+            margin-top: 12px;
+        }
+    </style>
+</head>
+<body>
+    <h1>DOM Mutation Tests</h1>
+    <p>Validates DOM bridge: <code>innerHTML</code>, classes, styles, attributes.</p>
+
+    <!-- Counter test -->
+    <div class="box" id="counter-box">
+        <h2>Counter via DOM mutations</h2>
+        <div id="counter">0</div>
+        <button id="inc-btn">+1</button>
+        <button id="dec-btn">−1</button>
+        <button id="reset-btn">Reset</button>
+    </div>
+
+    <!-- Class toggle test -->
+    <div class="box" id="toggle-box">
+        <h2>Class toggle test</h2>
+        <p>Box state: <span id="state-label">inactive</span></p>
+        <button id="toggle-btn">Toggle active class</button>
+    </div>
+
+    <!-- Style mutation test -->
+    <div class="box" id="style-box">
+        <h2>Inline style mutation</h2>
+        <div id="color-target" style="width:100%;height:60px;border-radius:6px;"></div>
+        <button id="red-btn">Red</button>
+        <button id="green-btn">Green</button>
+        <button id="blue-btn">Blue</button>
+    </div>
+
+    <!-- Mutation log -->
+    <div id="log"></div>
+
+    <script type="py">
+from pyscript import when, document, console
+
+count = 0
+
+def log(msg: str):
+    log_el = document.querySelector("#log")
+    log_el.innerHTML = f"<div>> {msg}</div>" + log_el.innerHTML
+
+@when("click", selector="#inc-btn")
+def on_inc(event):
+    global count
+    count += 1
+    document.querySelector("#counter").textContent = str(count)
+    log(f"Counter incremented to {count}")
+
+@when("click", selector="#dec-btn")
+def on_dec(event):
+    global count
+    count -= 1
+    document.querySelector("#counter").textContent = str(count)
+    log(f"Counter decremented to {count}")
+
+@when("click", selector="#reset-btn")
+def on_reset(event):
+    global count
+    count = 0
+    document.querySelector("#counter").textContent = "0"
+    log("Counter reset to 0")
+
+@when("click", selector="#toggle-btn")
+def on_toggle(event):
+    box = document.querySelector("#toggle-box")
+    label = document.querySelector("#state-label")
+    box.classList.toggle("active")
+    active = box.classList.contains("active")
+    label.textContent = "active" if active else "inactive"
+    log(f"Toggle box is now: {'active' if active else 'inactive'}")
+
+@when("click", selector="#red-btn")
+def on_red(event):
+    document.querySelector("#color-target").style.background = "#ef4444"
+    log("Background set to red via style mutation")
+
+@when("click", selector="#green-btn")
+def on_green(event):
+    document.querySelector("#color-target").style.background = "#22c55e"
+    log("Background set to green via style mutation")
+
+@when("click", selector="#blue-btn")
+def on_blue(event):
+    document.querySelector("#color-target").style.background = "#3b82f6"
+    log("Background set to blue via style mutation")
+    </script>
+</body>
+</html>

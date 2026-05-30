@@ -1,0 +1,68 @@
+# cargo-deny configuration for Discovery Browser
+# Run: cargo deny check
+#
+# Enforces:
+# - No GPL-incompatible licenses
+# - No duplicate crates at different versions
+# - No advisories with known CVEs
+# - No Chromium / V8 / SpiderMonkey dependencies (architectural ban)
+
+[licenses]
+# Allowed licenses — all must be compatible with GPL-3.0-or-later
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Unicode-DFS-2016",
+    "Zlib",
+    "CC0-1.0",
+    "GPL-3.0-or-later",
+    "MPL-2.0",         # Servo, WebRender, rustls — compatible with GPL
+]
+# Deny any unlicensed or non-open-source crates
+unlicensed = "deny"
+copyleft = "allow"   # GPL is fine — this is GPL software
+
+[bans]
+# Forbid multiple versions of the same crate
+multiple-versions = "warn"
+# Forbid crates that are architecturally banned from Discovery
+deny = [
+    # JavaScript engines — must NEVER appear in Discovery
+    { name = "v8",           reason = "Discovery does not embed V8" },
+    { name = "deno_core",    reason = "Discovery does not use Deno" },
+    { name = "rusty_v8",     reason = "Discovery does not embed V8" },
+    { name = "node-api-sys", reason = "No Node.js in Discovery" },
+    { name = "napi",         reason = "No Node.js in Discovery" },
+    { name = "napi-sys",     reason = "No Node.js in Discovery" },
+    # Electron / Chromium embedding
+    { name = "electron",     reason = "Discovery does not use Electron" },
+    # CPython bindings
+    { name = "pyo3",         reason = "Discovery uses RustPython, not CPython" },
+    { name = "pyo3-ffi",     reason = "Discovery uses RustPython, not CPython" },
+    { name = "cpython",      reason = "Discovery uses RustPython, not CPython" },
+    # Pyodide
+    { name = "pyodide",      reason = "Discovery does not use Pyodide" },
+    # OpenSSL — we use rustls only
+    { name = "openssl",      reason = "Discovery uses rustls, not OpenSSL" },
+    { name = "openssl-sys",  reason = "Discovery uses rustls, not OpenSSL" },
+    { name = "native-tls",   reason = "Discovery uses rustls, not native-tls" },
+]
+
+[advisories]
+# Deny all known security advisories
+db-path = "~/.cargo/advisory-db"
+db-urls = ["https://github.com/rustsec/advisory-db"]
+vulnerability = "deny"
+unmaintained = "warn"
+yanked = "deny"
+notice = "warn"
+
+[sources]
+# Only allow crates from crates.io and git repositories
+unknown-registry = "deny"
+unknown-git = "warn"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

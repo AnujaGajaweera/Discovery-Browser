@@ -10,11 +10,17 @@ name = "discovery"
 path = "src/main.rs"
 
 [dependencies]
-discovery-error = { path = "../discovery-error" }
-discovery-browser = { path = "../discovery-browser" }
-discovery-ui = { path = "../discovery-ui" }
-discovery-storage = { path = "../discovery-storage" }
+discovery-error.workspace = true
+discovery-browser.workspace = true
+discovery-ui.workspace = true
+discovery-storage.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 clap.workspace = true
 directories.workspace = true
+winit.workspace = true
+wgpu.workspace = true
+# pollster: minimal sync executor for wgpu async adapter/device requests
+pollster.workspace = true
+# tokio: async runtime for background I/O tasks
+tokio.workspace = true

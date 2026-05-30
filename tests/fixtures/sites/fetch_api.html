@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Discovery Test — Fetch API</title>
+    <style>
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 40px;
+            background: #0f172a;
+            color: #e2e8f0;
+        }
+        h1 { color: #60a5fa; }
+        #status { color: #4ade80; font-weight: 600; }
+        #error  { color: #f87171; }
+        #output {
+            background: #1e293b;
+            padding: 20px;
+            border-radius: 8px;
+            border: 1px solid #334155;
+            margin-top: 20px;
+            white-space: pre-wrap;
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            font-size: 14px;
+        }
+        button {
+            background: #3b82f6;
+            color: #fff;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-top: 20px;
+        }
+        button:hover { background: #2563eb; }
+    </style>
+</head>
+<body>
+    <h1>Fetch API Test</h1>
+    <p>Tests <code>await fetch()</code> via the IPC network layer.</p>
+
+    <button id="fetch-btn">Fetch JSON</button>
+    <div id="output">Click the button to fetch data...</div>
+    <div id="status"></div>
+    <div id="error"></div>
+
+    <script type="py">
+from pyscript import when, display, HTML, console
+import json
+
+@when("click", selector="#fetch-btn")
+async def on_fetch(event):
+    console.log("Fetch initiated via IPC network layer")
+    display(HTML("<em>Fetching...</em>"), target="#output", append=False)
+
+    response = await fetch("https://jsonplaceholder.typicode.com/todos/1")
+
+    if response.ok:
+        data = response.json()
+        formatted = json.dumps(data, indent=2)
+        display(HTML(f"<pre>{formatted}</pre>"), target="#output", append=False)
+        display(
+            HTML(f"<p>✅ Status: {response.status} {response.status_text}</p>"),
+            target="#status",
+            append=False
+        )
+    else:
+        display(
+            HTML(f"<p>❌ HTTP Error: {response.status}</p>"),
+            target="#error",
+            append=False
+        )
+    </script>
+</body>
+</html>

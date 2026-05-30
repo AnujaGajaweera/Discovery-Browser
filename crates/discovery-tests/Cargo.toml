@@ -1,0 +1,24 @@
+[package]
+name = "discovery-tests"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dev-dependencies]
+discovery-error.workspace = true
+discovery-ipc.workspace = true
+discovery-servo.workspace = true
+discovery-content.workspace = true
+discovery-python.workspace = true
+discovery-network.workspace = true
+discovery-storage.workspace = true
+discovery-browser.workspace = true
+discovery-ui.workspace = true
+discovery-security.workspace = true
+url.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["full"] }
+
+[[test]]
+name = "integration"
+path = "tests/integration_tests.rs"

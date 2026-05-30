@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Discovery Test — JS Blocking</title>
+    <style>
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 40px;
+            background: #0f172a;
+            color: #e2e8f0;
+        }
+        h1 { color: #60a5fa; }
+        .result {
+            padding: 16px;
+            border-radius: 8px;
+            margin: 12px 0;
+            font-size: 14px;
+            font-family: monospace;
+        }
+        .blocked { background: #2d1b1b; border: 1px solid #7f1d1d; color: #fca5a5; }
+        .allowed { background: #1a2e1a; border: 1px solid #14532d; color: #86efac; }
+        .info    { background: #1e293b; border: 1px solid #334155; color: #94a3b8; }
+    </style>
+</head>
+<body>
+    <h1>JavaScript Blocking Verification</h1>
+    <p>This page verifies that Discovery permanently blocks all JavaScript execution.</p>
+
+    <!-- These JavaScript blocks MUST be silently ignored by Discovery -->
+    <script type="text/javascript">
+        // This must NEVER execute in Discovery Browser.
+        // If this runs, it means a JavaScript engine is present — which is a CRITICAL BUG.
+        document.body.innerHTML += '<div class="result blocked">CRITICAL BUG: text/javascript executed!</div>';
+        console.error("DISCOVERY SECURITY VIOLATION: JavaScript executed!");
+    </script>
+
+    <script type="application/javascript">
+        // This must NEVER execute.
+        document.body.innerHTML += '<div class="result blocked">CRITICAL BUG: application/javascript executed!</div>';
+    </script>
+
+    <script type="module">
+        // ES modules must also be blocked.
+        import { x } from './nonexistent';
+        document.body.innerHTML += '<div class="result blocked">CRITICAL BUG: ES module executed!</div>';
+    </script>
+
+    <!-- No type attribute = defaults to JavaScript = must be blocked -->
+    <script>
+        document.body.innerHTML += '<div class="result blocked">CRITICAL BUG: bare script executed!</div>';
+    </script>
+
+    <div id="js-verdict" class="result info">Checking JavaScript blocking status...</div>
+
+    <!-- Only this Python block should execute -->
+    <script type="py">
+from pyscript import document, display, HTML
+
+# If we reach here, the Python engine is working.
+# If any of the JS blocks above ran, they would have set content before this runs.
+body = document.querySelector("body")
+existing = body.innerHTML
+
+if "CRITICAL BUG" in existing:
+    verdict_color = "#ef4444"
+    verdict = "❌ SECURITY FAILURE: JavaScript executed!"
+else:
+    verdict_color = "#22c55e"
+    verdict = "✅ All JavaScript blocks correctly silenced by Discovery"
+
+document.querySelector("#js-verdict").innerHTML = f'<span style="color:{verdict_color};font-weight:600;">{verdict}</span>'
+
+display(
+    HTML("""
+    <div class='result info'>
+        <strong>Technical detail:</strong><br>
+        &lt;script type="text/javascript"&gt; → Blocked (JS engine absent)<br>
+        &lt;script type="application/javascript"&gt; → Blocked<br>
+        &lt;script type="module"&gt; → Blocked<br>
+        &lt;script&gt; (no type) → Blocked<br>
+        &lt;script type="py"&gt; → <span style="color:#4ade80;">Executing via RustPython ✅</span>
+    </div>
+    """),
+    target="body"
+)
+    </script>
+</body>
+</html>

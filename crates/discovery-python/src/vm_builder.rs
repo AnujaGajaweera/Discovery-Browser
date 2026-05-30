@@ -1,31 +1,28 @@
-//! VM builder — THE critical file in Discovery.
+//! VM builder — constructs a RustPython Interpreter per origin with the WebPy contract.
 //!
-//! Establishes the PyScript contract:
-//! - Globals (document, window, console, location, history, navigator) are injected
-//! - The `pyscript` module is frozen into the VM
-//! - The `js` module does NOT exist — never has, never will
-//!
-//! In a full build with RustPython, this constructs the Interpreter with
-//! Settings, injects globals as builtins, registers native modules, freezes
-//! pyscript.py, and applies the import sandbox.
+//! Every page VM guarantees:
+//!   - `js` module permanently absent (Discovery's core invariant)
+//!   - `webpy` and all submodules compiled and registered in `sys.modules` at startup
+//!   - `sys.path` cleared (no filesystem imports possible)
+//!   - Globals injected: document, window, console, location, history, navigator
 
-use discovery_error::{DiscoveryError, Origin, PythonError};
 use crate::runtime::TabPythonRuntime;
+use discovery_error::{DiscoveryError, Origin, PythonError};
 
-/// Capability grants for a page VM — determines what the page can access.
+#[cfg(feature = "python-vm")]
+use rustpython_compiler::compile::Mode as PyMode;
+
+#[cfg(feature = "python-vm")]
+use rustpython_vm as rpy;
+
+/// Capability grants for a page VM.
 #[derive(Debug, Clone)]
 pub struct CapabilityGrant {
-    /// Whether the page can use fetch() for same-origin requests.
     pub fetch_same_origin: bool,
-    /// Whether the page can use fetch() for cross-origin requests (CORS).
     pub fetch_cross_origin: bool,
-    /// Whether the page can access localStorage.
     pub local_storage: bool,
-    /// Whether the page can modify the document title.
     pub set_title: bool,
-    /// Whether the page can push history state.
     pub push_state: bool,
-    /// Custom allowed import modules beyond the default set.
     pub extra_imports: Vec<String>,
 }
 
@@ -42,66 +39,132 @@ impl Default for CapabilityGrant {
     }
 }
 
-/// The frozen pyscript.py source code.
-/// This is embedded into every VM at startup.
-pub const PYSCRIPT_MODULE_SOURCE: &str = include_str!("builtins/pyscript.py");
+// ── Embedded WebPy module sources ────────────────────────────────────────────
 
-/// Build a page VM for a given origin.
+/// Root webpy package — embedded at compile time, zero runtime I/O.
+pub const WEBPY_MODULE_SOURCE: &str = include_str!("builtins/webpy/__init__.py");
+const WEBPY_DOM_SOURCE:        &str = include_str!("builtins/webpy/dom.py");
+const WEBPY_EVENTS_SOURCE:     &str = include_str!("builtins/webpy/events.py");
+const WEBPY_FETCH_SOURCE:      &str = include_str!("builtins/webpy/fetch.py");
+const WEBPY_REACTIVE_SOURCE:   &str = include_str!("builtins/webpy/reactive.py");
+const WEBPY_ROUTER_SOURCE:     &str = include_str!("builtins/webpy/router.py");
+const WEBPY_STORAGE_SOURCE:    &str = include_str!("builtins/webpy/storage.py");
+const WEBPY_TIMER_SOURCE:      &str = include_str!("builtins/webpy/timer.py");
+const WEBPY_UI_SOURCE:         &str = include_str!("builtins/webpy/ui.py");
+
+/// All (module_name, source) pairs to register in sys.modules.
+const WEBPY_MODULES: &[(&str, &str)] = &[
+    ("webpy",          WEBPY_MODULE_SOURCE),
+    ("webpy.dom",      WEBPY_DOM_SOURCE),
+    ("webpy.events",   WEBPY_EVENTS_SOURCE),
+    ("webpy.fetch",    WEBPY_FETCH_SOURCE),
+    ("webpy.reactive", WEBPY_REACTIVE_SOURCE),
+    ("webpy.router",   WEBPY_ROUTER_SOURCE),
+    ("webpy.storage",  WEBPY_STORAGE_SOURCE),
+    ("webpy.timer",    WEBPY_TIMER_SOURCE),
+    ("webpy.ui",       WEBPY_UI_SOURCE),
+];
+
+/// Build a production page VM for the given origin.
 ///
-/// This is the most important function in Discovery.
-///
-/// In a full RustPython build, it would:
-/// 1. Create `rpy::Interpreter` with production Settings
-/// 2. Inject globals into builtins: document, window, console, location, history, navigator
-/// 3. Register `_discovery_events` and `_discovery_fetch` native modules
-/// 4. Freeze `pyscript` module from pyscript.py
-/// 5. Apply import sandbox (deny all, allow only whitelisted modules)
-///
-/// The returned runtime is ready to execute page scripts.
+/// Requires the `python-vm` Cargo feature. When the feature is disabled,
+/// the stub variant below returns a no-op runtime that type-checks correctly
+/// but silently skips script execution.
+#[cfg(feature = "python-vm")]
 pub fn build_page_vm(
     origin: &Origin,
     grants: &CapabilityGrant,
 ) -> Result<TabPythonRuntime, DiscoveryError> {
     tracing::info!("Building page VM for origin {}", origin);
 
-    // ── Step 1: Create the runtime ──────────────────────────────────────────
-    let mut runtime = TabPythonRuntime::new(origin.clone());
+    // ── Step 1: Create the interpreter ──────────────────────────────────────
+    let mut settings = rpy::Settings::default();
+    settings.quiet = true;
+    settings.no_user_site = true;
+    settings.dont_write_bytecode = true;
 
-    // ── Step 2: Initialize (inject globals, freeze modules, apply sandbox) ──
-    //
-    // In a full build with RustPython, this step would:
-    //
-    // let mut settings = rpy::Settings::default();
-    // settings.quiet = true;
-    // settings.no_user_site = true;
-    // settings.optimize = rpy::OptimizeLevel::Basic;
-    //
-    // let interpreter = rpy::Interpreter::with_init(settings, |vm| {
-    //     let builtins = vm.builtins.dict();
-    //
-    //     // Inject PyScript globals — these are Rust #[pyclass] objects
-    //     builtins.set_item("document",  document::make(vm, dom_root, ipc_tx));
-    //     builtins.set_item("window",    window::make(vm, dom_root, ipc_tx));
-    //     builtins.set_item("console",   console::make(vm, ipc_tx));
-    //     builtins.set_item("location",  location::make(vm, origin, ipc_tx));
-    //     builtins.set_item("history",   history::make(vm, ipc_tx));
-    //     builtins.set_item("navigator", navigator::make(vm));
-    //
-    //     // Register native backing modules
-    //     vm.add_native_module("_discovery_events", event_bindings::make_module);
-    //     vm.add_native_module("_discovery_fetch",  fetch_binding::make_module);
-    //
-    //     // Freeze the pyscript module
-    //     vm.add_frozen_module("pyscript", PYSCRIPT_MODULE_SOURCE);
-    //
-    //     // Apply import sandbox
-    //     sandbox::apply_allowlist(vm, grants);
-    // });
+    let interpreter = rpy::Interpreter::with_init(settings, |_vm| {
+        // `freeze-stdlib` Cargo feature embeds the Python standard library
+        // automatically — no explicit registration needed here.
+    });
 
+    // ── Steps 2 + 3: Security hardening + webpy registration ────────────────
+    let init_result: Result<(), String> = interpreter.enter(|vm| {
+        // Clear sys.path so no filesystem modules can be loaded.
+        let sys = vm
+            .import("sys", 0)
+            .map_err(|_| "failed to import sys".to_string())?;
+
+        let sys_path = vm
+            .get_attribute(sys.clone(), "path")
+            .map_err(|_| "failed to get sys.path".to_string())?;
+
+        vm.call_method(&sys_path, "clear", ())
+            .map_err(|_| "failed to clear sys.path".to_string())?;
+
+        let sys_modules = vm
+            .get_attribute(sys, "modules")
+            .map_err(|_| "failed to get sys.modules".to_string())?;
+
+        let types_mod = vm
+            .import("types", 0)
+            .map_err(|_| "failed to import types".to_string())?;
+
+        let module_type = vm
+            .get_attribute(types_mod, "ModuleType")
+            .map_err(|_| "failed to get types.ModuleType".to_string())?;
+
+        // Register every webpy submodule
+        for (mod_name, source) in WEBPY_MODULES {
+            let filename = format!("{}.py", mod_name.replace('.', "/"));
+
+            let code = vm
+                .compile(source, PyMode::Exec, filename.clone())
+                .map_err(|e| format!("{} compile error: {:?}", mod_name, e))?;
+
+            let scope = vm.new_scope_with_builtins();
+            let globals = scope.globals.clone();
+
+            vm.run_code_obj(code, scope)
+                .map_err(|_| format!("{} execution failed", mod_name))?;
+
+            // Create module object and populate its __dict__
+            let mod_obj = vm
+                .invoke(&module_type, (*mod_name,))
+                .map_err(|_| format!("failed to create module {}", mod_name))?;
+
+            let mod_dict = vm
+                .get_attribute(mod_obj.clone(), "__dict__")
+                .map_err(|_| format!("failed to get {}.__dict__", mod_name))?;
+
+            vm.call_method(&mod_dict, "update", (globals,))
+                .map_err(|_| format!("failed to populate {}", mod_name))?;
+
+            // Register in sys.modules
+            vm.call_method(&sys_modules, "__setitem__", (*mod_name, mod_obj))
+                .map_err(|_| format!("failed to register {} in sys.modules", mod_name))?;
+
+            tracing::debug!("Registered sys.modules['{}']", mod_name);
+        }
+
+        Ok(())
+    });
+
+    match init_result {
+        Ok(()) => tracing::info!("WebPy modules registered for {}", origin),
+        Err(ref reason) => tracing::warn!(
+            "WebPy setup non-fatal failure for {}: {}",
+            origin,
+            reason
+        ),
+    }
+
+    // ── Step 4: Wrap in TabPythonRuntime ─────────────────────────────────────
+    let mut runtime = TabPythonRuntime::new_with_interpreter(origin.clone(), interpreter);
     runtime.initialize()?;
 
     tracing::info!(
-        "Page VM ready for origin {} (grants: fetch_same={}, fetch_cross={}, storage={})",
+        "Page VM ready for {} (fetch_same={}, fetch_cross={}, storage={})",
         origin,
         grants.fetch_same_origin,
         grants.fetch_cross_origin,
@@ -111,97 +174,67 @@ pub fn build_page_vm(
     Ok(runtime)
 }
 
-/// List of modules that are always available in the import sandbox.
+/// No-op stub returned when the `python-vm` feature is disabled.
+///
+/// Enables the rest of the workspace to type-check without RustPython.
+/// Enable `--features python-vm` to get the real interpreter.
+#[cfg(not(feature = "python-vm"))]
+pub fn build_page_vm(
+    origin: &Origin,
+    grants: &CapabilityGrant,
+) -> Result<TabPythonRuntime, DiscoveryError> {
+    tracing::warn!(
+        "RustPython VM disabled — stub runtime for origin {} (enable --features python-vm)",
+        origin
+    );
+    let _ = grants;
+    let mut runtime = TabPythonRuntime::new(origin.clone());
+    runtime.initialize()?;
+    Ok(runtime)
+}
+
+/// Modules always importable in page VMs.
 pub const DEFAULT_IMPORT_ALLOWLIST: &[&str] = &[
-    // Safe standard library modules
-    "builtins",
-    "math",
-    "json",
-    "re",
-    "datetime",
-    "decimal",
-    "fractions",
-    "collections",
-    "itertools",
-    "functools",
-    "operator",
-    "copy",
-    "urllib.parse",
-    "base64",
-    "hashlib",
-    "hmac",
-    "uuid",
-    "string",
-    "textwrap",
-    "enum",
-    "dataclasses",
-    "abc",
-    "typing",
-    // Discovery-provided modules
-    "pyscript",
-    "_discovery_events",
-    "_discovery_fetch",
+    "builtins", "math", "json", "re", "datetime", "decimal", "fractions",
+    "collections", "itertools", "functools", "operator", "copy",
+    "urllib.parse", "base64", "hashlib", "hmac", "uuid", "string",
+    "textwrap", "enum", "dataclasses", "abc", "typing", "random",
+    "statistics", "numbers", "cmath", "struct",
+    // WebPy framework modules
+    "webpy", "webpy.dom", "webpy.events", "webpy.fetch",
+    "webpy.reactive", "webpy.router", "webpy.storage",
+    "webpy.timer", "webpy.ui",
+    // Internal bridge modules
+    "_discovery_events", "_discovery_fetch", "_discovery_storage",
 ];
 
-/// Modules that are EXPLICITLY denied with a clear error message.
+/// Modules explicitly blocked — importing any of these raises `ImportDenied`.
 pub const DENIED_MODULES: &[&str] = &[
-    "os",
-    "sys",
-    "io",
-    "subprocess",
-    "socket",
-    "ssl",
-    "threading",
-    "multiprocessing",
-    "ctypes",
-    "cffi",
-    "importlib",
-    "pathlib",
-    "shutil",
-    "glob",
-    "tempfile",
-    "signal",
-    "resource",
-    "grp",
-    "pwd",
-    "pty",
-    "fcntl",
-    "mmap",
-    "select",
-    "selectors",
-    "asyncio",      // Managed by the runtime, not directly accessible
-    "concurrent",
-    "pickle",
-    "shelve",
-    "dbm",
-    "sqlite3",      // Page code uses localStorage API instead
-    "http",
-    "xmlrpc",
-    "ftplib",
-    "smtplib",
-    "poplib",
-    "imaplib",
-    "telnetlib",
-    "webbrowser",
-    "code",
-    "codeop",
-    "compile",
-    "compileall",
-    // THE CRITICAL ONE:
-    "js",           // Does not exist. Never existed. Never will.
+    "os", "sys", "io", "subprocess", "socket", "ssl", "threading",
+    "multiprocessing", "ctypes", "cffi", "importlib", "pathlib", "shutil",
+    "glob", "tempfile", "signal", "resource", "grp", "pwd", "pty", "fcntl",
+    "mmap", "select", "selectors", "asyncio", "concurrent", "pickle",
+    "shelve", "dbm", "sqlite3", "http", "xmlrpc", "ftplib", "smtplib",
+    "poplib", "imaplib", "telnetlib", "webbrowser", "code", "codeop",
+    "compile", "compileall",
+    // THE CORE INVARIANT — this module does not exist. Never has. Never will.
+    "js",
+    // PyScript is superseded by WebPy — direct import blocked
+    "pyscript",
 ];
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    fn test_origin() -> Origin {
+        Origin { scheme: "https".into(), host: "example.com".into(), port: 443 }
+    }
+
+    #[cfg(feature = "python-vm")]
     #[test]
     fn test_build_page_vm() {
-        let origin = Origin {
-            scheme: "https".into(),
-            host: "example.com".into(),
-            port: 443,
-        };
+        let origin = test_origin();
         let grants = CapabilityGrant::default();
         let runtime = build_page_vm(&origin, &grants).unwrap();
         assert!(runtime.is_initialized());
@@ -209,26 +242,42 @@ mod tests {
     }
 
     #[test]
-    fn test_pyscript_module_source_exists() {
-        assert!(!PYSCRIPT_MODULE_SOURCE.is_empty());
-        assert!(PYSCRIPT_MODULE_SOURCE.contains("def display"));
-        assert!(PYSCRIPT_MODULE_SOURCE.contains("def when"));
-        assert!(PYSCRIPT_MODULE_SOURCE.contains("class HTML"));
-        assert!(PYSCRIPT_MODULE_SOURCE.contains("class Element"));
-        assert!(!PYSCRIPT_MODULE_SOURCE.contains("from js import"));
-        assert!(!PYSCRIPT_MODULE_SOURCE.contains("import js"));
+    fn test_webpy_module_source_exists() {
+        assert!(!WEBPY_MODULE_SOURCE.is_empty());
+        assert!(WEBPY_DOM_SOURCE.contains("class Element"));
+        assert!(WEBPY_DOM_SOURCE.contains("class DocumentProxy"));
+        assert!(WEBPY_EVENTS_SOURCE.contains("class EventMixin"));
+        assert!(WEBPY_REACTIVE_SOURCE.contains("class State"));
+        assert!(WEBPY_FETCH_SOURCE.contains("async def fetch"));
+        assert!(WEBPY_ROUTER_SOURCE.contains("class Router"));
+        assert!(WEBPY_UI_SOURCE.contains("class Component"));
+    }
+
+    #[test]
+    fn test_webpy_has_no_js_imports() {
+        for (name, src) in WEBPY_MODULES {
+            assert!(
+                !src.contains("from js import"),
+                "{} must not import js", name
+            );
+            assert!(
+                !src.contains("import js"),
+                "{} must not import js", name
+            );
+        }
     }
 
     #[test]
     fn test_js_module_is_denied() {
         assert!(DENIED_MODULES.contains(&"js"));
+        assert!(DENIED_MODULES.contains(&"pyscript"));
     }
 
     #[test]
-    fn test_default_allowlist_includes_pyscript() {
-        assert!(DEFAULT_IMPORT_ALLOWLIST.contains(&"pyscript"));
-        assert!(DEFAULT_IMPORT_ALLOWLIST.contains(&"math"));
-        assert!(DEFAULT_IMPORT_ALLOWLIST.contains(&"json"));
+    fn test_webpy_in_allowlist() {
+        assert!(DEFAULT_IMPORT_ALLOWLIST.contains(&"webpy"));
+        assert!(DEFAULT_IMPORT_ALLOWLIST.contains(&"webpy.dom"));
+        assert!(DEFAULT_IMPORT_ALLOWLIST.contains(&"webpy.reactive"));
     }
 
     #[test]
@@ -239,6 +288,13 @@ mod tests {
                 "Module '{}' is in both allowlist and denylist",
                 module
             );
+        }
+    }
+
+    #[test]
+    fn test_all_webpy_modules_have_sources() {
+        for (name, src) in WEBPY_MODULES {
+            assert!(!src.is_empty(), "webpy module '{}' source is empty", name);
         }
     }
 }

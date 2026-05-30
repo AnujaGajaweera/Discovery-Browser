@@ -1,43 +1,46 @@
 //! Top-level browser application state.
+//!
+//! `BrowserApp` is the root of the Browser process — privileged, crash-isolated,
+//! owns network I/O, storage, and content process lifecycle.
 
 use discovery_error::DiscoveryError;
-use discovery_network::fetcher::{Fetcher, FetcherConfig};
 use discovery_security::permissions::PermissionManager;
 use discovery_storage::bookmarks::BookmarkStore;
-use discovery_storage::preferences::{Preferences, PreferencesManager};
 use std::path::PathBuf;
 
-use crate::tab_manager::TabManager;
-use crate::session::SessionManager;
 use crate::navigation::NavigationState;
+use crate::session::SessionManager;
+use crate::tab_manager::TabManager;
 
 /// The top-level browser application — owns all subsystems.
 pub struct BrowserApp {
-    /// Configuration paths.
+    /// User data directory (history, bookmarks, session, prefs).
     pub data_dir: PathBuf,
     /// Tab manager — content process lifecycle.
     pub tabs: TabManager,
-    /// Session save/restore.
+    /// Session save/restore across restarts.
     pub session: SessionManager,
-    /// Permission grants.
+    /// Per-origin permission grants.
     pub permissions: PermissionManager,
-    /// Bookmark store.
+    /// Hierarchical bookmark store.
     pub bookmarks: BookmarkStore,
-    /// Navigation state.
+    /// Browser-level navigation state (per-tab back/forward sessions).
     pub navigation: NavigationState,
-    /// Whether the application is running.
+    /// Whether the application event loop is running.
     running: bool,
 }
 
 impl BrowserApp {
-    /// Create a new browser application.
+    /// Create and initialize a new browser application.
     pub fn new(data_dir: PathBuf) -> Result<Self, DiscoveryError> {
         tracing::info!("Discovery Browser initializing (data_dir: {})", data_dir.display());
 
+        std::fs::create_dir_all(&data_dir).map_err(DiscoveryError::Io)?;
+
         Ok(Self {
-            data_dir: data_dir.clone(),
-            tabs: TabManager::new(),
             session: SessionManager::new(data_dir.join("session.json")),
+            data_dir,
+            tabs: TabManager::new(),
             permissions: PermissionManager::new(),
             bookmarks: BookmarkStore::new(),
             navigation: NavigationState::new(),
@@ -45,16 +48,14 @@ impl BrowserApp {
         })
     }
 
-    /// Start the browser application event loop.
+    /// Start the browser: restore session or open the new-tab page.
     pub fn start(&mut self) -> Result<(), DiscoveryError> {
         tracing::info!("Discovery Browser starting");
         self.running = true;
 
-        // Restore session if configured
         let restored = self.session.restore();
         tracing::info!("Session restored: {} tabs", restored);
 
-        // If no tabs restored, open new tab
         if restored == 0 {
             self.tabs.create_tab("discovery://newtab");
         }
@@ -62,34 +63,30 @@ impl BrowserApp {
         Ok(())
     }
 
-    /// Main event loop tick.
+    /// Single event loop tick — processes pending IPC messages from content processes.
+    ///
+    /// Returns `Ok(true)` while running, `Ok(false)` after shutdown.
     pub fn tick(&mut self) -> Result<bool, DiscoveryError> {
         if !self.running {
             return Ok(false);
         }
-
-        // Process IPC messages from content processes
         self.tabs.process_messages()?;
-
         Ok(self.running)
     }
 
-    /// Shut down the browser.
+    /// Save session and shut down all content processes.
     pub fn shutdown(&mut self) {
         tracing::info!("Discovery Browser shutting down");
 
-        // Save session
         let tab_urls: Vec<String> = self.tabs.all_urls();
         self.session.save(&tab_urls);
-
-        // Shut down all content processes
         self.tabs.shutdown_all();
 
         self.running = false;
         tracing::info!("Discovery Browser shutdown complete");
     }
 
-    /// Returns whether the browser is running.
+    /// Whether the browser event loop is active.
     pub fn is_running(&self) -> bool {
         self.running
     }

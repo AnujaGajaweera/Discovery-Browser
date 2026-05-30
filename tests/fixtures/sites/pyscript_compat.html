@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Discovery Test — PyScript Compatibility</title>
+    <style>
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 40px;
+            background: #0f172a;
+            color: #e2e8f0;
+        }
+        h1 { color: #60a5fa; }
+        h2 { color: #7c3aed; font-size: 18px; border-bottom: 1px solid #334155; padding-bottom: 8px; }
+        .section { margin: 32px 0; }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 12px;
+            margin-top: 16px;
+        }
+        .card {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            padding: 16px;
+            text-align: center;
+        }
+        .card .value {
+            font-size: 32px;
+            font-weight: 700;
+            color: #60a5fa;
+            margin-bottom: 4px;
+        }
+        .card .label { font-size: 12px; color: #94a3b8; }
+        input[type="text"], input[type="number"] {
+            background: #1e293b;
+            border: 1px solid #334155;
+            color: #e2e8f0;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 14px;
+            width: 100%;
+            box-sizing: border-box;
+        }
+        input:focus { outline: none; border-color: #3b82f6; }
+        button {
+            background: #3b82f6;
+            color: #fff;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            margin: 4px 4px 4px 0;
+        }
+        button:hover { background: #2563eb; }
+        #output {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            padding: 16px;
+            min-height: 60px;
+            margin-top: 12px;
+        }
+        .event-log {
+            background: #020617;
+            border: 1px solid #1e293b;
+            border-radius: 6px;
+            padding: 12px;
+            height: 100px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 12px;
+            color: #4ade80;
+            margin-top: 8px;
+        }
+        table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+        th, td { padding: 8px 12px; text-align: left; border-bottom: 1px solid #334155; font-size: 14px; }
+        th { color: #94a3b8; font-weight: 600; }
+    </style>
+</head>
+<body>
+    <h1>PyScript Compatibility Test Suite</h1>
+    <p>Verifies the full PyScript API surface as implemented in Discovery.</p>
+
+    <!-- display() API -->
+    <div class="section">
+        <h2>display() — Rendering Values</h2>
+        <button id="display-text">Plain Text</button>
+        <button id="display-html">HTML()</button>
+        <button id="display-append">Append Mode</button>
+        <button id="display-replace">Replace Mode</button>
+        <div id="display-output"></div>
+    </div>
+
+    <!-- @when() + events -->
+    <div class="section">
+        <h2>@when() — Event Handlers</h2>
+        <input type="text" id="key-input" placeholder="Type here (keydown events)">
+        <div class="event-log" id="event-log"></div>
+    </div>
+
+    <!-- Element class -->
+    <div class="section">
+        <h2>Element class — Pythonic DOM Wrapper</h2>
+        <button id="el-test-btn">Run Element Tests</button>
+        <div id="el-target" style="padding:12px;background:#1e293b;border-radius:6px;margin-top:8px;">
+            (target element)
+        </div>
+        <div id="el-results" style="margin-top:8px;"></div>
+    </div>
+
+    <!-- localStorage -->
+    <div class="section">
+        <h2>window.localStorage — Per-Origin Key-Value Store</h2>
+        <div style="display:flex;gap:8px;margin-bottom:8px;">
+            <input type="text" id="ls-key" placeholder="key" style="flex:1;">
+            <input type="text" id="ls-value" placeholder="value" style="flex:2;">
+        </div>
+        <button id="ls-set">setItem</button>
+        <button id="ls-get">getItem</button>
+        <button id="ls-remove">removeItem</button>
+        <button id="ls-clear">clear</button>
+        <div id="ls-output"></div>
+    </div>
+
+    <!-- Math / stdlib -->
+    <div class="section">
+        <h2>Standard Library Access</h2>
+        <button id="stdlib-btn">Run stdlib demos</button>
+        <div id="stdlib-output"></div>
+    </div>
+
+    <script type="py">
+from pyscript import display, HTML, Element, when, document, window, console
+import json, math, re, datetime, collections
+
+# ── display() tests ──────────────────────────────────────────────────────────
+
+@when("click", selector="#display-text")
+def show_text(event):
+    display("<script> tags are escaped automatically", target="#display-output", append=False)
+
+@when("click", selector="#display-html")
+def show_html(event):
+    display(HTML("<strong style='color:#f59e0b;'>Bold orange</strong> via HTML()"),
+            target="#display-output", append=False)
+
+@when("click", selector="#display-append")
+def show_append(event):
+    display(HTML("<span style='color:#4ade80;'>Appended!</span> "),
+            target="#display-output", append=True)
+
+@when("click", selector="#display-replace")
+def show_replace(event):
+    display(HTML("<em style='color:#f87171;'>Replaced entire content</em>"),
+            target="#display-output", append=False)
+
+# ── @when() event handler tests ──────────────────────────────────────────────
+
+@when("keydown", selector="#key-input")
+def on_key(event):
+    log = document.querySelector("#event-log")
+    key_name = getattr(event, "key", "?")
+    log.innerHTML = f'<div>keydown: "{key_name}"</div>' + log.innerHTML
+
+# ── Element class tests ──────────────────────────────────────────────────────
+
+@when("click", selector="#el-test-btn")
+def test_element(event):
+    results = []
+
+    # Test textContent
+    el = Element("#el-target")
+    el.textContent = "Modified by Element.textContent"
+    results.append("✅ textContent set")
+
+    # Test class manipulation
+    el.add_class("success")
+    assert el.has_class("success"), "add_class failed"
+    results.append("✅ add_class / has_class")
+
+    el.remove_class("success")
+    assert not el.has_class("success"), "remove_class failed"
+    results.append("✅ remove_class")
+
+    toggled = el.toggle_class("active")
+    results.append(f"✅ toggle_class → {toggled}")
+
+    # Test setAttribute
+    el.set_attribute("data-test", "discovery")
+    val = el.get_attribute("data-test")
+    assert val == "discovery", f"getAttribute returned {val}"
+    results.append("✅ set/getAttribute")
+
+    el.remove_attribute("data-test")
+    results.append("✅ removeAttribute")
+
+    display(
+        HTML("<br>".join(results)),
+        target="#el-results",
+        append=False
+    )
+
+# ── localStorage tests ───────────────────────────────────────────────────────
+
+@when("click", selector="#ls-set")
+def ls_set(event):
+    key = document.querySelector("#ls-key").value
+    val = document.querySelector("#ls-value").value
+    window.localStorage.setItem(key, val)
+    display(HTML(f'<span style="color:#4ade80;">Set "{key}" = "{val}"</span>'),
+            target="#ls-output", append=False)
+    console.log(f"localStorage.setItem({key!r}, {val!r})")
+
+@when("click", selector="#ls-get")
+def ls_get(event):
+    key = document.querySelector("#ls-key").value
+    val = window.localStorage.getItem(key)
+    if val is None:
+        display(HTML(f'<span style="color:#f87171;">Key "{key}" not found</span>'),
+                target="#ls-output", append=False)
+    else:
+        display(HTML(f'<span style="color:#4ade80;">Got "{key}" = "{val}"</span>'),
+                target="#ls-output", append=False)
+
+@when("click", selector="#ls-remove")
+def ls_remove(event):
+    key = document.querySelector("#ls-key").value
+    window.localStorage.removeItem(key)
+    display(HTML(f'Removed key "{key}"'), target="#ls-output", append=False)
+
+@when("click", selector="#ls-clear")
+def ls_clear(event):
+    window.localStorage.clear()
+    display(HTML('<span style="color:#f59e0b;">localStorage cleared</span>'),
+            target="#ls-output", append=False)
+
+# ── Standard library tests ───────────────────────────────────────────────────
+
+@when("click", selector="#stdlib-btn")
+def run_stdlib(event):
+    lines = []
+
+    # math
+    lines.append(f"math.pi = {math.pi:.6f}")
+    lines.append(f"math.sqrt(2) = {math.sqrt(2):.6f}")
+    lines.append(f"math.factorial(10) = {math.factorial(10)}")
+
+    # re
+    m = re.match(r"(\w+)\s(\w+)", "Discovery Browser")
+    lines.append(f"re.match → groups: {m.groups() if m else 'no match'}")
+
+    # datetime
+    now = datetime.datetime.utcnow()
+    lines.append(f"datetime.utcnow() → {now.strftime('%Y-%m-%dT%H:%M:%S')}Z")
+
+    # collections
+    counter = collections.Counter("aabbcccdddd")
+    lines.append(f"Counter most_common: {counter.most_common(3)}")
+
+    # json
+    data = {"browser": "Discovery", "engine": "RustPython", "js": False}
+    serialized = json.dumps(data, indent=2)
+    lines.append(f"json.dumps:\n{serialized}")
+
+    display(
+        HTML("<br>".join(f"<code>{l}</code>" for l in lines)),
+        target="#stdlib-output",
+        append=False
+    )
+    </script>
+</body>
+</html>

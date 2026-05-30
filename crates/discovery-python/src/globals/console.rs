@@ -1,62 +1,154 @@
-//! `console` global — log/warn/error/debug → DevTools IPC.
+//! `console` global — developer console output.
+//!
+//! Maps Python console.log() etc. to the Browser process DevTools console.
+//! All messages are sent via ContentToBrowser::ConsoleMessage IPC.
 
-use discovery_ipc::{ConsoleLevel, ConsoleMsg};
+use serde::{Deserialize, Serialize};
+
+/// Severity level of a console message.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ConsoleLevel {
+    Log,
+    Info,
+    Warn,
+    Error,
+    Debug,
+    Trace,
+}
+
+impl std::fmt::Display for ConsoleLevel {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ConsoleLevel::Log => write!(f, "LOG"),
+            ConsoleLevel::Info => write!(f, "INFO"),
+            ConsoleLevel::Warn => write!(f, "WARN"),
+            ConsoleLevel::Error => write!(f, "ERROR"),
+            ConsoleLevel::Debug => write!(f, "DEBUG"),
+            ConsoleLevel::Trace => write!(f, "TRACE"),
+        }
+    }
+}
 
 /// The `console` global object exposed to page scripts.
 #[derive(Debug, Clone)]
 pub struct ConsoleGlobal {
-    buffer: Vec<ConsoleMsg>,
+    /// Source tag shown in DevTools (e.g. "example.com").
+    pub source_tag: String,
+    /// In-memory log for testing — in production this sends IPC messages.
+    messages: Vec<(ConsoleLevel, String)>,
 }
 
 impl ConsoleGlobal {
-    pub fn new() -> Self {
-        Self { buffer: Vec::new() }
+    /// Create a new console for the given source origin.
+    pub fn new(source_tag: impl Into<String>) -> Self {
+        Self {
+            source_tag: source_tag.into(),
+            messages: Vec::new(),
+        }
     }
 
-    pub fn log(&mut self, text: &str) {
-        self.emit(ConsoleLevel::Log, text);
+    fn emit(&mut self, level: ConsoleLevel, message: String) {
+        // In production: sends ContentToBrowser::ConsoleMessage { level, message, source }
+        match level {
+            ConsoleLevel::Error => tracing::error!("[console] {}", message),
+            ConsoleLevel::Warn => tracing::warn!("[console] {}", message),
+            ConsoleLevel::Debug => tracing::debug!("[console] {}", message),
+            _ => tracing::info!("[console] {}", message),
+        }
+        self.messages.push((level, message));
     }
 
-    pub fn info(&mut self, text: &str) {
-        self.emit(ConsoleLevel::Info, text);
+    /// `console.log(...args)`
+    pub fn log(&mut self, message: &str) {
+        self.emit(ConsoleLevel::Log, message.to_string());
     }
 
-    pub fn warn(&mut self, text: &str) {
-        self.emit(ConsoleLevel::Warn, text);
+    /// `console.info(...args)`
+    pub fn info(&mut self, message: &str) {
+        self.emit(ConsoleLevel::Info, message.to_string());
     }
 
-    pub fn error(&mut self, text: &str) {
-        self.emit(ConsoleLevel::Error, text);
+    /// `console.warn(...args)`
+    pub fn warn(&mut self, message: &str) {
+        self.emit(ConsoleLevel::Warn, message.to_string());
     }
 
-    pub fn debug(&mut self, text: &str) {
-        self.emit(ConsoleLevel::Debug, text);
+    /// `console.error(...args)`
+    pub fn error(&mut self, message: &str) {
+        self.emit(ConsoleLevel::Error, message.to_string());
     }
 
-    fn emit(&mut self, level: ConsoleLevel, text: &str) {
-        let msg = ConsoleMsg {
-            level,
-            text: text.to_string(),
-            url: None,
-            line: None,
-            column: None,
-            timestamp_ms: std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap_or_default()
-                .as_millis() as u64,
-        };
-        tracing::debug!("[console.{}] {}", level, text);
-        self.buffer.push(msg);
+    /// `console.debug(...args)`
+    pub fn debug(&mut self, message: &str) {
+        self.emit(ConsoleLevel::Debug, message.to_string());
     }
 
-    /// Drain all buffered console messages for IPC transmission.
-    pub fn drain(&mut self) -> Vec<ConsoleMsg> {
-        std::mem::take(&mut self.buffer)
+    /// `console.trace()` — emit a Python stack trace to DevTools.
+    pub fn trace(&mut self, message: &str) {
+        self.emit(ConsoleLevel::Trace, message.to_string());
+    }
+
+    /// `console.clear()` — clear the console in DevTools.
+    pub fn clear(&mut self) {
+        self.messages.clear();
+        tracing::debug!("[console] cleared");
+    }
+
+    /// `console.group(label)` / `console.groupEnd()`
+    pub fn group(&self, label: &str) {
+        tracing::debug!("[console:group] {}", label);
+    }
+
+    pub fn group_end(&self) {
+        tracing::debug!("[console:groupEnd]");
+    }
+
+    /// Returns all buffered messages (for testing).
+    pub fn messages(&self) -> &[(ConsoleLevel, String)] {
+        &self.messages
+    }
+
+    /// Count messages at a given level.
+    pub fn count_level(&self, level: ConsoleLevel) -> usize {
+        self.messages.iter().filter(|(l, _)| *l == level).count()
     }
 }
 
 impl Default for ConsoleGlobal {
     fn default() -> Self {
-        Self::new()
+        Self::new("page")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_console_basic() {
+        let mut c = ConsoleGlobal::new("example.com");
+        c.log("hello");
+        c.warn("careful");
+        c.error("bad thing");
+        assert_eq!(c.messages().len(), 3);
+    }
+
+    #[test]
+    fn test_console_level_filter() {
+        let mut c = ConsoleGlobal::new("test");
+        c.warn("w1");
+        c.warn("w2");
+        c.error("e1");
+        assert_eq!(c.count_level(ConsoleLevel::Warn), 2);
+        assert_eq!(c.count_level(ConsoleLevel::Error), 1);
+    }
+
+    #[test]
+    fn test_console_clear() {
+        let mut c = ConsoleGlobal::new("test");
+        c.log("a");
+        c.log("b");
+        c.clear();
+        assert!(c.messages().is_empty());
     }
 }

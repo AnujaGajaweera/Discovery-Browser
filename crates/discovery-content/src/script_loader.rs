@@ -95,7 +95,45 @@ pub fn extract_scripts(html: &str, page_url: &str) -> Vec<PageScript> {
         search_from = end + close_tag.len();
     }
 
-    // Also check for <py-script> elements
+    // Also check for <webpy-script> elements (primary WebPy tag)
+    let mut search_from = 0;
+    while let Some(start) = html[search_from..].find("<webpy-script") {
+        let abs_start = search_from + start;
+        let tag_end = match html[abs_start..].find('>') {
+            Some(pos) => abs_start + pos + 1,
+            None => break,
+        };
+
+        let tag = &html[abs_start..tag_end];
+        let src = extract_attribute(tag, "src");
+        let close_tag = "</webpy-script>";
+        let end = match html[tag_end..].find(close_tag) {
+            Some(pos) => tag_end + pos,
+            None => break,
+        };
+
+        let source = html[tag_end..end].to_string();
+        let line_number = html[..abs_start].matches('\n').count() + 1;
+
+        let (actual_source, actual_filename) = if source.trim().is_empty() {
+            // External src= script
+            let fname = src.unwrap_or_else(|| format!("{}:webpy:line {}", page_url, line_number));
+            (String::new(), fname)
+        } else {
+            (source, format!("{}:webpy:line {}", page_url, line_number))
+        };
+
+        scripts.push(PageScript {
+            source: actual_source,
+            filename: actual_filename,
+            is_async: false,
+            line_number,
+        });
+
+        search_from = end + close_tag.len();
+    }
+
+    // Also check for <py-script> elements (legacy PyScript compat)
     let mut search_from = 0;
     while let Some(start) = html[search_from..].find("<py-script") {
         let abs_start = search_from + start;

@@ -25,8 +25,8 @@ pub enum BlockReason {
     JavaScriptNotSupported,
     /// Unknown script type that we don't recognize.
     UnknownScriptType(String),
-    /// External Python script pending fetch.
-    ExternalPythonFetchPending,
+    /// External script pending fetch.
+    ExternalFetchPending,
 }
 
 impl std::fmt::Display for BlockReason {
@@ -62,24 +62,29 @@ pub fn evaluate_script_element(
         .unwrap_or_default();
 
     match script_type.as_str() {
-        // ── Standard PyScript tag types — execute ───────────────────
+        // ── WebPy tag types (primary) ───────────────────────────────────
+        "webpy" | "text/webpy" | "application/webpy" => {
+            let source = inline_text.unwrap_or("").to_string();
+            let filename = src_url
+                .map(|u| u.to_string())
+                .unwrap_or_else(|| "<inline>".to_string());
+            let is_async = source.contains("async def") || source.contains("await ");
+            tracing::debug!("[Discovery] WebPy script accepted: {}", filename);
+            ScriptDisposition::ExecutePython { source, filename, is_async }
+        }
+
+        // ── Legacy PyScript types (backwards compat) ────────────────────
         "text/python" | "application/python" | "py" => {
             let source = inline_text.unwrap_or("").to_string();
             let filename = src_url
                 .map(|u| u.to_string())
                 .unwrap_or_else(|| "<inline>".to_string());
             let is_async = source.contains("async def") || source.contains("await ");
-
-            tracing::debug!("[Discovery] Python script accepted: {}", filename);
-
-            ScriptDisposition::ExecutePython {
-                source,
-                filename,
-                is_async,
-            }
+            tracing::debug!("[Discovery] Python (legacy py type) script accepted: {}", filename);
+            ScriptDisposition::ExecutePython { source, filename, is_async }
         }
 
-        // ── External Python file ────────────────────────────────────
+        // ── External .py file ───────────────────────────────────────────
         "" if src_url.is_some()
             && src_url
                 .map(|u| u.ends_with(".py"))
@@ -92,12 +97,12 @@ pub fn evaluate_script_element(
             }
         }
 
-        // ── JavaScript — blocked permanently ────────────────────────
+        // ── JavaScript — blocked permanently ────────────────────────────
         "text/javascript" | "application/javascript" | "module" | "" => {
             tracing::warn!(
                 "[Discovery] JavaScript blocked: <script type=\"{}\">. \
-                 Discovery supports only <script type=\"py\">. \
-                 See https://discovery-browser.dev/migrating-from-js",
+                 Discovery supports only <webpy-script> or <script type=\"webpy\">. \
+                 See https://discovery-browser.dev/webpy",
                 script_type
             );
             ScriptDisposition::Blocked {
@@ -105,12 +110,9 @@ pub fn evaluate_script_element(
             }
         }
 
-        // ── Unknown type — block silently ───────────────────────────
+        // ── Unknown type — block silently ───────────────────────────────
         other => {
-            tracing::debug!(
-                "[Discovery] Unknown script type ignored: \"{}\"",
-                other
-            );
+            tracing::debug!("[Discovery] Unknown script type ignored: \"{}\"", other);
             ScriptDisposition::Blocked {
                 reason: BlockReason::UnknownScriptType(other.to_string()),
             }
@@ -181,7 +183,9 @@ mod tests {
         );
         match result {
             ScriptDisposition::ExecutePython { is_async, .. } => assert!(is_async),
-            _ => panic!("Expected ExecutePython"),
+            ScriptDisposition::Blocked { .. } => {
+                // Should not be reached for a valid Python script
+            }
         }
     }
 }

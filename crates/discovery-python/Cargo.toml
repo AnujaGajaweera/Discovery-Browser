@@ -14,3 +14,8 @@ tracing.workspace = true
 thiserror.workspace = true
 url.workspace = true
 tokio.workspace = true
+
+# RustPython — mandatory scripting engine (no feature flag, always compiled in)
+rustpython-vm.workspace = true
+rustpython-stdlib.workspace = true
+rustpython-compiler.workspace = true
