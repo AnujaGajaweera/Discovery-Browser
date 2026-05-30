@@ -47,6 +47,14 @@ impl ContentSecurityPolicy {
     ///
     /// Default: Python scripts allowed, JavaScript blocked, same-origin for resources.
     pub fn default_policy() -> Self {
+        Self::discovery_default()
+    }
+
+    /// Create the Discovery browser default CSP policy.
+    ///
+    /// Alias for `default_policy()` — used throughout the codebase and tests.
+    /// Python scripts are allowed. JavaScript is blocked permanently.
+    pub fn discovery_default() -> Self {
         let mut script_src = HashSet::new();
         script_src.insert("'self'".into());
         // Only Python script types are allowed

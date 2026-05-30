@@ -12,6 +12,7 @@ members = [
     "crates/discovery-ui",
     "crates/discovery-ipc",
     "crates/discovery-error",
+    "crates/discovery-tests",
 ]
 
 [workspace.package]
@@ -19,17 +20,21 @@ version = "1.0.0-alpha"
 edition = "2021"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/nicosalm/discovery"
-rust-version = "1.75"
+rust-version = "1.78"
 
 [workspace.dependencies]
 
 # ── Windowing + GPU ──────────────────────────────────────────────────────────
-winit = "0.30"
-wgpu = "0.20"
+# rwh_06: required for wgpu 22 raw-window-handle 0.6 compatibility
+winit = { version = "0.30", features = ["rwh_06"] }
+wgpu = "22"
 raw-window-handle = "0.6"
+# pollster: minimal async block-on executor for wgpu adapter/device requests
+pollster = "0.3"
 
 # ── Async runtime ────────────────────────────────────────────────────────────
 tokio = { version = "1", features = ["full"] }
+tokio-util = { version = "0.7", features = ["sync"] }
 
 # ── Networking ───────────────────────────────────────────────────────────────
 hyper = { version = "1", features = ["full"] }
@@ -67,6 +72,15 @@ mime = "0.3"
 mime_guess = "2"
 clap = { version = "4", features = ["derive"] }
 directories = "5"
+once_cell = "1"
+
+# ── RustPython VM ────────────────────────────────────────────────────────────
+# Embedded Python 3 interpreter — zero CPython / zero JS dependency.
+# Declared here so all crates share the same version.
+# Individual crates mark these optional with `{ workspace = true, optional = true }`.
+rustpython-vm = { version = "0.3", features = ["freeze-stdlib", "ast"] }
+rustpython-stdlib = "0.3"
+rustpython-compiler = "0.3"
 
 # ── Internal crates ──────────────────────────────────────────────────────────
 discovery-error = { path = "crates/discovery-error" }
@@ -89,3 +103,7 @@ panic = "abort"
 
 [profile.dev]
 opt-level = 1
+
+[profile.bench]
+inherits = "release"
+strip = "none"

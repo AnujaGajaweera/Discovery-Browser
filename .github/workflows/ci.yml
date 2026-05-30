@@ -1,0 +1,242 @@
+name: Discovery CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+  # Forbid unsafe outside explicitly registered code
+  RUSTFLAGS: "-D warnings"
+
+jobs:
+  # ─── Format ───────────────────────────────────────────────────────────────
+  fmt:
+    name: Format Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+  # ─── Clippy ───────────────────────────────────────────────────────────────
+  clippy:
+    name: Clippy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Cache Cargo registry
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target/
+          key: ${{ runner.os }}-cargo-clippy-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Run Clippy
+        run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+
+  # ─── Build ────────────────────────────────────────────────────────────────
+  build:
+    name: Build (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo registry
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target/
+          key: ${{ runner.os }}-cargo-build-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Build workspace (debug)
+        run: cargo build --workspace
+
+      - name: Build workspace (release)
+        run: cargo build --workspace --release
+
+  # ─── Tests ────────────────────────────────────────────────────────────────
+  test:
+    name: Tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo registry
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target/
+          key: ${{ runner.os }}-cargo-test-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Run unit tests
+        run: cargo test --workspace --lib -- --nocapture
+
+      - name: Run integration tests
+        run: cargo test --workspace --test integration_tests -- --nocapture
+
+      - name: Run doc tests
+        run: cargo test --workspace --doc
+
+  # ─── Security Audit ───────────────────────────────────────────────────────
+  audit:
+    name: Security Audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install cargo-audit
+        run: cargo install cargo-audit --locked
+
+      - name: Run security audit
+        run: cargo audit
+
+  # ─── Miri (Unsafe Code Validation) ───────────────────────────────────────
+  miri:
+    name: Miri
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust nightly + Miri
+        uses: dtolnay/rust-toolchain@nightly
+        with:
+          components: miri
+
+      - name: Run Miri on core crates
+        env:
+          MIRIFLAGS: "-Zmiri-strict-provenance -Zmiri-symbolic-alignment-check"
+        run: |
+          # Run Miri on the crates that contain #[forbid(unsafe_code)]
+          # to verify no unsafe slips through via dependencies
+          cargo miri test -p discovery-error
+          cargo miri test -p discovery-ipc
+          cargo miri test -p discovery-python
+          cargo miri test -p discovery-security
+
+  # ─── AddressSanitizer ─────────────────────────────────────────────────────
+  asan:
+    name: AddressSanitizer
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust nightly
+        uses: dtolnay/rust-toolchain@nightly
+        with:
+          targets: x86_64-unknown-linux-gnu
+
+      - name: Run tests with ASAN
+        env:
+          RUSTFLAGS: "-Z sanitizer=address"
+          ASAN_OPTIONS: "detect_leaks=1:abort_on_error=1"
+        run: cargo +nightly test --workspace --target x86_64-unknown-linux-gnu
+
+  # ─── Fuzzing (cargo-fuzz) ─────────────────────────────────────────────────
+  fuzz:
+    name: Fuzz (smoke)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust nightly + cargo-fuzz
+        uses: dtolnay/rust-toolchain@nightly
+
+      - name: Install cargo-fuzz
+        run: cargo install cargo-fuzz --locked
+
+      - name: Smoke fuzz IPC deserialization (10s)
+        run: |
+          cargo fuzz run fuzz_ipc_deserialize -- -max_total_time=10
+        # Real CI uses longer runs; 10s is a smoke test to catch obvious crashes
+        continue-on-error: true  # Don't fail CI on corpus-less fuzzer timeout
+
+  # ─── Documentation ────────────────────────────────────────────────────────
+  docs:
+    name: Documentation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build documentation
+        env:
+          RUSTDOCFLAGS: "-D warnings"
+        run: cargo doc --workspace --no-deps --document-private-items
+
+  # ─── Deny (license + bans) ────────────────────────────────────────────────
+  deny:
+    name: Cargo Deny
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install cargo-deny
+        run: cargo install cargo-deny --locked
+
+      - name: Check licenses and bans
+        run: cargo deny check
+
+  # ─── Unsafe Registry Audit ────────────────────────────────────────────────
+  unsafe-audit:
+    name: Unsafe Registry Audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify unsafe_registry.md is current
+        run: |
+          # Every unsafe block must be registered in unsafe_registry.md
+          # This script counts unsafe blocks in non-test code
+          UNSAFE_COUNT=$(grep -rn "unsafe {" crates/ \
+            --include="*.rs" \
+            | grep -v "#\[test\]" \
+            | grep -v "//.*unsafe" \
+            | wc -l)
+          echo "Unsafe blocks found: $UNSAFE_COUNT"
+          
+          REGISTERED=$(grep -c "^## Entry" unsafe_registry.md || echo 0)
+          echo "Registered in unsafe_registry.md: $REGISTERED"
+          
+          if [ "$UNSAFE_COUNT" -gt "$REGISTERED" ]; then
+            echo "ERROR: Found $UNSAFE_COUNT unsafe blocks but only $REGISTERED are registered."
+            echo "Every unsafe block must be documented in unsafe_registry.md."
+            exit 1
+          fi

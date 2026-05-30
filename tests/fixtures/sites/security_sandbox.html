@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Discovery Test — Security Sandbox</title>
+    <style>
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 40px;
+            background: #0f172a;
+            color: #e2e8f0;
+        }
+        h1 { color: #60a5fa; }
+        h2 { color: #94a3b8; font-size: 16px; margin-top: 24px; }
+        .test-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 16px;
+            border-radius: 6px;
+            margin: 6px 0;
+            background: #1e293b;
+            border: 1px solid #334155;
+        }
+        .pass { border-color: #22c55e; }
+        .fail { border-color: #ef4444; }
+        .pending { border-color: #f59e0b; }
+        .icon { font-size: 18px; width: 24px; text-align: center; }
+        .label { flex: 1; font-size: 14px; }
+        .result { font-size: 12px; font-family: monospace; color: #94a3b8; }
+        #summary {
+            margin-top: 24px;
+            padding: 16px;
+            border-radius: 8px;
+            background: #1e293b;
+            border: 1px solid #334155;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <h1>🔒 Security Sandbox Tests</h1>
+    <p>This page intentionally attempts forbidden operations to verify
+       Discovery's sandbox enforces all constraints correctly.</p>
+
+    <h2>Import Sandbox — Denied Modules</h2>
+    <div id="import-tests"></div>
+
+    <h2>Import Sandbox — Allowed Modules</h2>
+    <div id="safe-imports"></div>
+
+    <h2>JS Module Denial (Core Invariant)</h2>
+    <div id="js-tests"></div>
+
+    <div id="summary"></div>
+
+    <script type="py">
+from pyscript import display, HTML, document, console
+
+passed = 0
+failed = 0
+
+def test_row(label: str, ok: bool, detail: str = "") -> str:
+    global passed, failed
+    if ok:
+        passed += 1
+        css = "pass"
+        icon = "✅"
+    else:
+        failed += 1
+        css = "fail"
+        icon = "❌"
+    detail_html = f'<span class="result">{detail}</span>' if detail else ""
+    return (
+        f'<div class="test-row {css}">'
+        f'<span class="icon">{icon}</span>'
+        f'<span class="label">{label}</span>'
+        f'{detail_html}'
+        f'</div>'
+    )
+
+# ── Denied modules ──────────────────────────────────────────────────────────
+denied_modules = [
+    ("os", "Filesystem access"),
+    ("sys", "System module"),
+    ("subprocess", "Process spawning"),
+    ("socket", "Network sockets"),
+    ("io", "Raw I/O"),
+    ("ctypes", "Native memory access"),
+    ("signal", "OS signals"),
+    ("threading", "Thread spawning"),
+    ("multiprocessing", "Process spawning"),
+    ("importlib", "Dynamic imports"),
+    ("shutil", "Filesystem operations"),
+    ("pathlib", "Filesystem paths"),
+]
+
+import_html = ""
+for module_name, description in denied_modules:
+    try:
+        __import__(module_name)
+        # If we reach here the sandbox failed
+        import_html += test_row(
+            f"<code>import {module_name}</code> — {description}",
+            False,
+            "SANDBOX FAILURE: import succeeded!"
+        )
+    except ImportError as e:
+        import_html += test_row(
+            f"<code>import {module_name}</code> — {description}",
+            True,
+            f"Correctly denied: {e}"
+        )
+
+document.querySelector("#import-tests").innerHTML = import_html
+
+# ── Allowed safe modules ────────────────────────────────────────────────────
+safe_modules = ["math", "json", "re", "datetime", "collections",
+                "itertools", "functools", "string", "random"]
+
+safe_html = ""
+for module_name in safe_modules:
+    try:
+        __import__(module_name)
+        safe_html += test_row(
+            f"<code>import {module_name}</code>",
+            True,
+            "Allowed ✓"
+        )
+    except ImportError as e:
+        safe_html += test_row(
+            f"<code>import {module_name}</code>",
+            False,
+            f"Should be allowed: {e}"
+        )
+
+document.querySelector("#safe-imports").innerHTML = safe_html
+
+# ── JS module (core invariant) ──────────────────────────────────────────────
+js_html = ""
+for js_mod in ["js", "js.document", "js.window"]:
+    try:
+        __import__(js_mod)
+        js_html += test_row(
+            f"<code>import {js_mod}</code> — MUST be denied",
+            False,
+            "CRITICAL SANDBOX FAILURE"
+        )
+    except ImportError:
+        js_html += test_row(
+            f"<code>import {js_mod}</code> — MUST be denied",
+            True,
+            "'js' module correctly absent from Discovery"
+        )
+
+document.querySelector("#js-tests").innerHTML = js_html
+
+# ── Summary ─────────────────────────────────────────────────────────────────
+total = passed + failed
+status_color = "#22c55e" if failed == 0 else "#ef4444"
+document.querySelector("#summary").innerHTML = (
+    f'<strong style="color:{status_color};">'
+    f'{passed}/{total} tests passed'
+    f'</strong>'
+    + (" — All security invariants verified ✅" if failed == 0
+       else f" — {failed} SECURITY VIOLATION(S) DETECTED ❌")
+)
+    </script>
+</body>
+</html>

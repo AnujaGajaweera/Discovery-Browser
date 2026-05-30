@@ -144,6 +144,9 @@ pub enum PythonError {
     #[error("Script execution timeout after {timeout_ms}ms")]
     ExecutionTimeout { timeout_ms: u64 },
 
+    #[error("Script execution failed: {message}")]
+    ExecutionFailed { message: String },
+
     #[error("VM destroyed — origin navigated away")]
     VmDestroyed,
 

@@ -15,4 +15,5 @@
 
 pub mod crash_reporter;
 pub mod page_controller;
+pub mod scheduler;
 pub mod script_loader;

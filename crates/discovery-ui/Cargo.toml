@@ -6,7 +6,10 @@ license.workspace = true
 description = "Native UI shell for Discovery Browser — tabs, URL bar, toolbar, panels"
 
 [dependencies]
-discovery-error = { path = "../discovery-error" }
-discovery-browser = { path = "../discovery-browser" }
+discovery-error.workspace = true
+discovery-ipc.workspace = true
+discovery-browser.workspace = true
 serde.workspace = true
+serde_json.workspace = true
 tracing.workspace = true
+url.workspace = true
